@@ -11,6 +11,10 @@ if ($LASTEXITCODE -ne 0) { throw 'CLI build failed' }
 
 产物位于 `dist/`，包括带摘要前缀的便携目录与本地 tgz。不会覆盖已有的不同内容。第二次在另一空目录复建并比较完整 SHA-256。包内文件清单只校验内容，不能确认发布者身份。禁止从待验证包自身推导可信摘要。
 
+## 正式附件的本地候选
+
+在完整源码根目录使用 `tools/release_assets.py` 按[发布验收规范](../docs/release.md#windows-维护包与发布验收)生成七件候选。便携 ZIP 与 TGZ 都来自 `pack_cli.collect()`，共用已核验的白名单，禁止从日常安装目录或整个 dist 复制文件。两次空目录复建后，比对所有附件，再从 ZIP 内的版本目录执行 `.\Bridge.cmd rehearse`。只在合成用户资料上演练，保留旧工具和受管记录。
+
 ## 输入与版本
 
 1. `compat/legacy-1.0.0/source/` 内的只读文本复建 97 项公开兼容归档。启动时便携工具读取随包归档。源码构建无需 Git 历史或已有 dist。按[兼容清单](../compat/legacy-1.0.0/README.md)分开核对既有事务与公开树。安装载荷和加载器摘要不变。

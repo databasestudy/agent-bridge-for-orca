@@ -18,7 +18,7 @@ OFFLINE = ("lint", "format", "base", "package")
 INTEGRATION = ("plugin_source", "plugin_installed", "windows")
 PYTHON = [sys.executable, "-B", "-X", "utf8"]
 PUBLIC_LIST = "tools/public-files.txt"
-PUBLIC_PIN = "b266ec4d25e357270ede6e37a0d29aa15832954c8ba624e54b06d2f9f389b0ae"
+PUBLIC_PIN = "bc8adad72cbdcf08c869b33f5956b2c0964da8930c4f95ba6d9346b1177c1de8"
 
 
 def source_digest():

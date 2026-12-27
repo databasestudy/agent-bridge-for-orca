@@ -1,6 +1,70 @@
 # 源码分发与验证
 
-**首个计划支持的平台是 Windows x64。** 项目尚未发布。当前提供本地可复建的核心和完整候选源码，不分发账号、运行日志或预编译启动器。当前清单的 `0.1.0` 不能唯一标识开发快照。
+**首个计划支持的平台是 Windows x64。** 源码已公开，正式附件尚未发布。当前提供本地可复建的核心和完整候选源码，不分发账号、运行日志或预编译启动器。当前清单的 `0.1.0` 不能唯一标识开发快照。
+
+## Windows 维护包与发布验收
+
+当前准备的是维护工具 **1.1.1**。源码已经公开，`v1.1.1` 是计划标签，尚无正式下载。发布入口为 [GitHub Releases](https://github.com/databasestudy/agent-bridge-for-orca/releases)。只在该入口列出明确的正式版本且来源验证通过后使用对应附件。维护工具、基础、路由、插件分别为 1.1.1、1.1.0、1.1.0、0.1.0。只换诊断工具时不运行安装、更新或回退命令。
+
+### 用户如何接收维护包
+
+选择与明确标签匹配的 `orca-agent-bridge-1.1.1-win-x64.zip`。先确认仓库所有者和标签，并核对已批准的完整提交与文件摘要。GitHub 自动生成的 Source code 归档不能代替这个附件。正式发布后，装有支持以下命令的 GitHub CLI 时，可按 [GitHub 验证说明](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity)核对不可变发布和附件。
+
+~~~powershell
+$repo = 'databasestudy/agent-bridge-for-orca'
+$tag = 'v1.1.1'
+$zip = Join-Path (Get-Location).Path 'orca-agent-bridge-1.1.1-win-x64.zip'
+gh release verify $tag -R $repo
+if ($LASTEXITCODE) { throw 'Release verification failed' }
+gh release verify-asset $tag $zip -R $repo
+if ($LASTEXITCODE) { throw 'Asset verification failed' }
+$expected = Read-Host 'Independently verified portable ZIP SHA-256'
+if ($expected -notmatch '\A[0-9a-fA-F]{64}\z') { throw 'Invalid digest' }
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) { throw 'Wrong ZIP' }
+~~~
+
+缺少可信证据、版本冲突、验证失败或下载不完整时停止。不要依赖下载目录里的同源校验行来判断发布者身份。核实通过后，在本地固定磁盘的**新空目录**解压。保留整个版本目录，避免深层路径、同步盘、网络路径、目录联接和覆盖旧文件。若系统安全策略阻止运行，先查明原因，勿批量解除保护。
+
+从顶层 `orca-agent-bridge-1.1.1-win-x64` 目录执行 `.\Bridge.cmd status`，记录退出码。已受管的 1.1.0 在依赖、绑定和组件匹配时不应切换基础或路由。若显示依赖变化，先检查桌面环境与当前终端对 Python 的解析顺序。若有警告、路径归属不明、多个记录或维护中断，保留现场。停止使用新版诊断时切回旧目录。没有在线历史时，普通 `rollback` 可能撤回基础安装。发生在线切换中断时，只能用对应包按完整源码的 `docs/rollback.md` 处理，`online-rollback` 会立即执行。
+
+### 验收旧版基础升级
+
+在隔离环境分别以 1.0.0 和 1.0.1 的原包建立受管事务。复测常规目录、中文及空格目录、事务根绝对路径长 128、132、136 个 UTF-16 代码单元的样本。使用新附件完成升级、健康检查、基础回退和卸载，逐项比对初始指纹与观察策略。在隔离副本模拟暂存冲突及安装子进程失败，确认旧记录、入口、来源和备份不变。另测由历史工具完成升级的事务能否被新工具接管恢复。实际用户的事务目录不得用于上述演练。
+
+### 七份发布资产
+
+| 文件 | 验收范围 |
+| --- | --- |
+| `orca-agent-bridge-1.1.1-win-x64.zip` | 一层版本目录，内容与维护 TGZ 一致，含本地启动脚本，不含预编译的机器绑定入口 |
+| `orca-agent-bridge-1.1.1-<摘要前12位>.tgz` | 离线维护包，保留私有 npm 清单。内部兼容归档只用于受支持的维护流程 |
+| `orca-agent-bridge-public-source.zip` | 完整公开树，可单独复建维护和发布工具 |
+| `orca-agent-bridge-source.zip` | 核心树，适合通用安装器。不得覆盖维护包内同名的历史兼容归档 |
+| `verification-summary.json` | 记录本次构建检查范围，按需汇总两份同源 CI 报告。真实派单固定为未运行 |
+| `release-manifest.json` | 含组件、兼容条件、仓库、计划标签、源码树、提交及上面五项的字节数和 SHA-256 |
+| `SHA256SUMS.txt` | 覆盖前六项，按文件名排序。清单与摘要均无自引用 |
+
+### 维护者离线构建
+
+只从独立核准的完整源码执行。使用 Windows x64、Python 3.12。输入 `--source-sha256` 是受信审查记录中的完整公开树摘要。不要把收到的源码自行计算的摘要当成信任依据。输出目录必须不存在，父目录须存在。构建、复核均不会发布或安装。复核从可信源码重建预期字节，拒绝未知条目，无需解压收到的内容。
+
+~~~powershell
+$pin = Read-Host 'Approved full public tree SHA-256'
+$out = Join-Path ([IO.Path]::GetTempPath()) ('bridge-kit-' + [guid]::NewGuid())
+py -3.12 -I -S -B -X utf8 tools/release_assets.py build "$out" --source-sha256 $pin
+if ($LASTEXITCODE) { throw 'Build failed' }
+py -3.12 -I -S -B -X utf8 tools/release_assets.py verify "$out" --source-sha256 $pin
+if ($LASTEXITCODE) { throw 'Verification failed' }
+~~~
+
+上述无报告模式仅供试构建，`profiles` 为空，不能放行。正式候选在同一版本上运行[两个验证配置](verification.md#持续集成与验收报告)，分别以 UTF-8 保存标准输出为 `offline.json` 和 `integration.json`，每次退出码必须为 0。给构建与复核命令同时追加 `--reports <报告目录>`。汇总器核对两组状态、用例计数、插件、平台和输入摘要，只收录计数和报告摘要。原始报告另存，独立复建时复用同一对已核准报告。报告需来自可信运行，格式校验不能证明运行来源。
+
+冻结公开提交后，给上述两条带报告的命令同时追加 `--commit <完整40位公开提交>`。工具核对 HEAD 和每个 Git 文件的路径、模式与内容，拒绝额外私有文件。未绑定时 `commit` 为 null。工具输出始终标记为候选，正式发布状态以 GitHub 已核验的记录为准。不可使用私有提交、兼容短标识或之前的根提交代替本次公开提交。
+
+### 放行和撤回
+
+1. 核对增量许可、变更记录、白名单、扫描、受保护 PR 和合并后 CI。对同一源码再做 Windows 集成、维护全量、发布工具、历史事务与三会话演练。两次独立构建逐字节对照。校验摘要、组件和回退条件时应使用独立证据。无原始来源或有未解释差异时停止。
+2. 复核安全通知、私密报告的未覆盖项和标签权限。正式发布前启用[不可变发布](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)。获得授权后仅为冻结提交建立唯一标签，先建草稿，上传七件，下载复核再发布。标签与仓库必须明确指定。发布后逐件验证并从空白目录试用。标签、上传、发布、日常安装分别确认。
+3. 发现缺陷时暂停推荐并告知受影响版本及恢复步骤。保留原版本证据，修正后使用新版本和新标签。不得以同版替换、强推或改写原始事务处理。已绑定的 Worker 继续使用原路由，新绑定才选新路由。恢复后另行验收实际加载。
 
 ## 完整公开源码
 
