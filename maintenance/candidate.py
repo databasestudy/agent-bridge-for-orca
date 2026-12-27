@@ -222,9 +222,21 @@ def verify(work):
     return _digest(files)
 
 
-def _scope(work, home):
+def _scope(work, home, *, build_id=None):
     _check_work(work)
-    if home != work / "profile":
+    if build_id is not None:
+        from inventory import ident
+
+        # Only the new, transaction-local upgrade profile gets the compact name.
+        # It must never designate the operator's profile or a replacement directory.
+        _require(
+            work.name == "b"
+            and home == work / "p"
+            and not Path.home().resolve().is_relative_to(work)
+            and ident(home) == build_id,
+            "升级暂存用户目录不匹配",
+        )
+    elif home != work / "profile":
         _require(home == Path.home() == Path.home().resolve(), "拒绝未授权的目标目录")
         from authorization import check_live
 
@@ -279,8 +291,8 @@ def _environment(work, home):
 
 
 @contextmanager
-def _matching_source(work, home, script):
-    _scope(work, home)
+def _matching_source(work, home, script, *, build_id=None):
+    _scope(work, home, build_id=build_id)
     source = verify(work)
     if script == "benchmarks/check_candidate.py":
         # An update switches the installed bundle, never the initial transaction's source.
@@ -297,14 +309,14 @@ def _matching_source(work, home, script):
             with tempfile.TemporaryDirectory(dir=work, prefix="verify-") as tmp:
                 root = Path(tmp)
                 _stage_source(root, target)
-                _scope(work, home)
+                _scope(work, home, build_id=build_id)
                 yield root / "source"
                 return
     yield work / "source"
 
 
-def _run(work, home, script, *args, expected=0):
-    with _matching_source(work, home, script) as src:
+def _run(work, home, script, *args, expected=0, build_id=None):
+    with _matching_source(work, home, script, build_id=build_id) as src:
         cmd = [sys.executable, "-I", "-S", "-B", "-X", "utf8", src / script, *args, "--home", home]
         if "--apply" in args:
             from lease import run_writer
@@ -379,13 +391,14 @@ def _receipt(home):
     return backups[0].name, hashlib.sha256(raw).hexdigest()
 
 
-def manage(work, home, action, apply):
+def manage(work, home, action, apply, *, build_id=None):
     """Run a preview or a transaction, checking the scoped target on each entry."""
-    _scope(work, home)
+    _scope(work, home, build_id=build_id)
     _require(action in ("install", "rollback") and type(apply) is bool, "维护动作无效")
+    _require(build_id is None or action == "install", "升级暂存目录仅允许安装")
     opts = []
     if action == "install":
-        if home != work / "profile":
+        if build_id is None and home != work / "profile":
             from authorization import require_forward
 
             require_forward()
@@ -395,15 +408,22 @@ def manage(work, home, action, apply):
         _receipt(home)
     if apply:
         opts.append("--apply")
-    _run(work, home, "bridge.py", action, *opts)
+    _run(work, home, "bridge.py", action, *opts, build_id=build_id)
 
 
-def validate(work, home):
+def validate(work, home, *, build_id=None):
     """Check the initial installation and return its backup ID."""
-    _scope(work, home)
+    _scope(work, home, build_id=build_id)
     backup, digest = _receipt(home)
     raw = _run(
-        work, home, "benchmarks/check_candidate.py", "--backup-id", backup, "--manifest-sha256", digest
+        work,
+        home,
+        "benchmarks/check_candidate.py",
+        "--backup-id",
+        backup,
+        "--manifest-sha256",
+        digest,
+        build_id=build_id,
     )
     _require(
         json.loads(raw)
