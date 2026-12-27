@@ -95,35 +95,43 @@ def _build_root(work):
     except FileExistsError:
         raise e.Blocked("升级暂存目录已存在，请保留现场并运行 status。") from None
     identity = inv.ident(root)
-    try:
-        yield root
-    finally:
+    # Framework csc can create CSC<32 hex digits>.TMP beside the executable.
+    # At a 144-unit transaction root, b/profile would put that file at 260.
+    profile = root / "p"
+    profile.mkdir(mode=0o700)
+    build_id = inv.ident(profile)
+
+    def check_identity():
         e.require(
-            inv.ident(work) == parent and inv.ident(root) == identity,
+            inv.ident(work) == parent and inv.ident(root) == identity and inv.ident(profile) == build_id,
             "升级暂存目录已变动，停止清理并保留现场。",
         )
+
+    try:
+        yield root, profile, build_id
+    finally:
+        check_identity()
         # Refuse links and extra streams, even when the root identity is unchanged.
         inv.tree(root)
-        e.require(inv.ident(root) == identity)
+        check_identity()
         shutil.rmtree(root)
 
 
 def _build(work, home, tools):
     """A fresh build of the package's pinned release, never a download or an in-place upgrade."""
-    with _build_root(work) as root:
-        profile = root / "profile"
-        (profile / ".codex").mkdir(parents=True)
+    with _build_root(work) as (root, profile, build_id):
+        (profile / ".codex").mkdir()
         candidate.stage(root)
         config = ".codex/config.toml"
         e.put(profile / config, inv.read_plain(home / config))
-        candidate.manage(root, profile, "install", False)
+        candidate.manage(root, profile, "install", False, build_id=build_id)
         try:
-            candidate.manage(root, profile, "install", True)
+            candidate.manage(root, profile, "install", True, build_id=build_id)
         except ValueError as exc:
             raise e.Blocked(
                 "升级暂存安装失败，尚未切换。请运行 status 并核对事务路径、编译器和依赖。"
             ) from exc
-        bid = candidate.validate(root, profile)
+        bid = candidate.validate(root, profile, build_id=build_id)
         e.check_binding(profile)
         target = profile / e.TARGETS["runtime"] / fixed_entry.NAME
         entry = fixed_entry.build(profile / e.LAUNCH, target)

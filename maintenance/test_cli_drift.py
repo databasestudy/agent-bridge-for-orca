@@ -3,6 +3,7 @@
 import _winapi
 import copy
 import json
+import os
 import sys
 import tempfile
 import tomllib
@@ -222,19 +223,21 @@ class BuildScratch(unittest.TestCase):
         marker = self.work / "keep"
         marker.write_bytes(b"original")
         with self.assertRaises(InterruptedError):
-            with lifecycle._build_root(self.work) as root:
+            with lifecycle._build_root(self.work) as (root, _, _):
                 self.assertEqual(root.parent, self.work)
                 (root / "partial").touch()
                 raise InterruptedError
         self.assertFalse(engine.exists(root))
         self.assertEqual(marker.read_bytes(), b"original")
-        with lifecycle._build_root(self.work) as retry:
-            self.assertEqual(list(retry.iterdir()), [])
+        with lifecycle._build_root(self.work) as (retry, profile, identity):
+            self.assertEqual(list(retry.iterdir()), [profile])
+            self.assertEqual(list(profile.iterdir()), [])
+            self.assertEqual(inventory.ident(profile), identity)
 
     def test_replaced_scratch_is_preserved(self):
         saved = self.work / "original"
         with self.assertRaisesRegex(ValueError, "暂存目录"):
-            with lifecycle._build_root(self.work) as root:
+            with lifecycle._build_root(self.work) as (root, _, _):
                 root.rename(saved)
                 root.mkdir()
                 (root / "keep").touch()
@@ -247,7 +250,7 @@ class BuildScratch(unittest.TestCase):
         marker = outside / "keep"
         marker.write_bytes(b"original")
         with self.assertRaises(ValueError):
-            with lifecycle._build_root(self.work) as root:
+            with lifecycle._build_root(self.work) as (root, _, _):
                 _winapi.CreateJunction(str(outside), str(root / "unexpected"))
         self.assertTrue((root / "unexpected").is_junction())
         self.assertEqual(marker.read_bytes(), b"original")
@@ -263,12 +266,46 @@ class BuildScratch(unittest.TestCase):
         self.assertTrue(root.is_junction())
         self.assertEqual(list(outside.iterdir()), [])
 
+    def test_compact_home_is_exclusive_to_the_identified_build(self):
+        root = self.work / "b"
+        profile = root / "p"
+        profile.mkdir(parents=True)
+        identity = inventory.ident(profile)
+        candidate.stage(root)
+        with self.assertRaises(ValueError):
+            candidate.manage(root, profile, "install", False)
+        with self.assertRaises(ValueError):
+            candidate.manage(root, profile, "rollback", False, build_id=identity)
+        with patch.dict(os.environ, {"USERPROFILE": str(profile)}):
+            self.assertEqual(Path.home(), profile)
+            with self.assertRaises(ValueError):
+                candidate.manage(root, profile, "install", False, build_id=identity)
+        profile.rename(root / "saved")
+        profile.mkdir()
+        with self.assertRaises(ValueError):
+            candidate.manage(root, profile, "install", False, build_id=identity)
+        self.assertEqual(list(profile.iterdir()), [])
+
+    def test_replaced_build_profile_is_not_cleaned_up(self):
+        def interrupt(root):
+            profile = root / "p"
+            profile.rename(root / "original")
+            profile.mkdir()
+            (profile / "keep").touch()
+            raise InterruptedError
+
+        with patch.object(candidate, "stage", side_effect=interrupt):
+            with self.assertRaisesRegex(ValueError, "暂存目录"):
+                lifecycle._build(self.work, self.work / "unused", {})
+        self.assertTrue((self.work / "b/p/keep").is_file())
+        self.assertTrue((self.work / "b/original").is_dir())
+
 
 class DeepUpgrade(unittest.TestCase):
-    def setUp(self):
+    def prepare(self, depth=136):
         base = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="ob-depth-"))).resolve()
-        count = 136 - len(str(base).encode("utf-16-le")) // 2 - 1
-        self.assertGreaterEqual(count, 6, "Use a shorter TEMP for the 136-character fixture")
+        count = depth - len(str(base).encode("utf-16-le")) // 2 - 1
+        self.assertGreaterEqual(count, 6, f"Use a shorter TEMP for the {depth}-character fixture")
         root = self.work = base / ("深 " + "x" * (count - 2))
         root.mkdir()
         ui = self.ui = fixture.seed(root)
@@ -294,8 +331,7 @@ class DeepUpgrade(unittest.TestCase):
         backup = vault.open_backup(self.work / "vault", self.initial["pin"])
         self.assertEqual(vault.fingerprint(backup), vault.fingerprint(self.original))
 
-    def test_deep_update_rollback_and_restore(self):
-        self.assertEqual(lifecycle.perform(self.work, "update"), "update")
+    def check_and_restore(self):
         self.assertEqual(engine.load(self.work)["release"], lifecycle.RELEASE)
         self.assertEqual(engine.check_installation(self.work, self.home)["status"], "ok")
         policy = self.home / engine.TARGETS["runtime"] / "policy.json"
@@ -306,7 +342,34 @@ class DeepUpgrade(unittest.TestCase):
         self.assertEqual(lifecycle.perform(self.work, "uninstall"), "restored")
         self.assertEqual(inventory.capture(self.home, self.ui), self.original)
 
+    def test_deep_update_rollback_and_restore(self):
+        self.prepare()
+        self.assertEqual(lifecycle.perform(self.work, "update"), "update")
+        self.check_and_restore()
+
+    def test_144_unit_update_leaves_room_for_full_compiler_resource_name(self):
+        from lease import run_writer
+
+        self.prepare(144)
+
+        def check_writer(cmd, **options):
+            # Measure the actual installer target. The legacy compiler can choose a
+            # full 32-hex resource name even on runs where a shorter name would work.
+            home = Path(cmd[cmd.index("--home") + 1])
+            stage = home / ".orca-agent-bridge" / ("stage-" + "a" * 32)
+            resource = stage / "runtime" / ("CSC" + "a" * 32 + ".TMP")
+            self.assertTrue(home.is_relative_to(self.work / "b"))
+            self.assertLess(len(str(resource).encode("utf-16-le")) // 2, 260)
+            self.assertTrue(options["require_lock"])
+            return run_writer(cmd, **options)
+
+        with patch("lease.run_writer", side_effect=check_writer) as writer:
+            self.assertEqual(lifecycle.perform(self.work, "update"), "update")
+        writer.assert_called_once()
+        self.check_and_restore()
+
     def test_writer_failure_keeps_old_image_and_reports_the_stage(self):
+        self.prepare()
         # Simulate a nonzero installer exit after a real preview. No switch can begin.
         with patch("lease.run_writer", return_value=1) as writer:
             with self.assertRaisesRegex(engine.Blocked, "暂存.*尚未切换.*status"):
@@ -316,6 +379,7 @@ class DeepUpgrade(unittest.TestCase):
         self.assert_intact()
 
     def test_preexisting_scratch_blocks_without_touching_it(self):
+        self.prepare()
         scratch = self.work / "b"
         scratch.mkdir()
         marker = scratch / "keep"
