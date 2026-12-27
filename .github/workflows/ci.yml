@@ -1,0 +1,87 @@
+name: Bridge CI
+
+"on":
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.private == false || vars.BRIDGE_CI_ENABLED == 'true'
+    runs-on: windows-2022
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Compare public Git inventory with the approved list
+        if: github.event.repository.private == false
+        shell: pwsh
+        run: |
+          $tracked = git ls-files
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $approved = Get-Content -LiteralPath tools/public-files.txt
+          if (Compare-Object -CaseSensitive $tracked $approved) { throw 'Unreviewed public paths' }
+      - name: Scan a disposable public export
+        if: github.event.repository.private == false
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'gitleaks.zip'
+          $extract = Join-Path $env:RUNNER_TEMP 'gitleaks-pinned'
+          Invoke-WebRequest -Uri 'https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip' -OutFile $archive
+          $pin = 'd29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e'
+          if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash -ne $pin) { throw 'Scanner mismatch' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $extract
+          python -I -S -B -X utf8 tools/scan_source.py (Join-Path $extract 'gitleaks.exe')
+          exit $LASTEXITCODE
+      - name: Install Ruff
+        run: >-
+          python -m pip install --disable-pip-version-check --only-binary=:all: ruff==0.16.9
+      - name: Check the full source tree and isolated maintenance fixtures
+        if: github.event.repository.private == false || hashFiles('tools/public-files.txt') != ''
+        shell: pwsh
+        run: |
+          python -I -S -B -X utf8 tools/public_source.py check
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -I -S -B -X utf8 tools/test_public_source.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -I -S -B -X utf8 maintenance/test_chain.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -I -S -B -X utf8 maintenance/test_candidate.py -k clean_checkout
+          exit $LASTEXITCODE
+      - name: Verify portable CLI metadata, loader and recovery pins without a host
+        if: github.event.repository.private == false || hashFiles('tools/public-files.txt') != ''
+        shell: pwsh
+        run: |
+          $cases = @(
+            'PackCLI.test_recomputed_checksums_do_not_authorize_mismatched_component_versions'
+            'PackCLI.test_gate_patch_is_required_and_independently_pinned'
+            'PackCLI.test_exact_manifest_and_pinned_source'
+            'PackCLI.test_unexpected_payload_or_scripts_rejected'
+            'PackCLI.test_compatibility_pins_survive_document_replacement'
+          )
+          python -I -S -B -X utf8 maintenance/test_pack_cli.py @cases
+          exit $LASTEXITCODE
+      - name: Offline checks and isolated install
+        id: verify
+        if: "!cancelled()"
+        shell: pwsh
+        run: |
+          python -B -X utf8 scripts/verify_ci.py offline > "$env:RUNNER_TEMP/bridge-offline.json"
+          $code = $LASTEXITCODE
+          Get-Content -Raw "$env:RUNNER_TEMP/bridge-offline.json"
+          exit $code
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && (steps.verify.outcome == 'success' || steps.verify.outcome == 'failure')
+        with:
+          name: bridge-offline
+          path: ${{ runner.temp }}/bridge-offline.json
+          if-no-files-found: error
+          retention-days: 7

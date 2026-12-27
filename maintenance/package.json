@@ -1,0 +1,21 @@
+{
+  "name": "orca-agent-bridge",
+  "version": "1.1.1",
+  "private": true,
+  "description": "Offline Orca Agent Bridge maintenance for Windows x64",
+  "license": "MIT",
+  "os": ["win32"],
+  "cpu": ["x64"],
+  "engines": {"node": ">=18"},
+  "bin": {"orca-agent-bridge": "bridge.js"},
+  "files": [
+    "Bridge.cmd", "FixedEntry.cs", "Install.cmd", "README.md", "Rehearse.cmd",
+    "SHA256SUMS.txt", "FIELD_GUIDE.md", "ancestry.py", "authorization.py",
+    "bridge.js", "bridge.sh", "candidate.py", "chain.py", "cli.py", "drills.py",
+    "dynamic_config.py", "engine.py", "failed_stage.py", "fixed_entry.py",
+    "fixture.py", "health.py", "inventory.py", "lease.py", "lifecycle.py",
+    "notice.py", "occupancy.py", "online.py", "orca-agent-bridge-source.zip",
+    "personal.py", "profile_gate.py", "slot_loader.py", "timed_lab.py",
+    "vault.py", "wait_exit.py", "wizard.py"
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "source": "synthetic",
+  "dispatches": [
+    {
+      "case": "mix-local",
+      "run": 1,
+      "task": 11,
+      "dispatch": 21,
+      "route": "local",
+      "start_ms": 0,
+      "end_ms": 220,
+      "spec_sha256": "0a10adbb10c872f7508e1c99834c71f71e15946f56481655cce6a84851f6b95c"
+    },
+    {
+      "case": "mix-full",
+      "run": 1,
+      "task": 12,
+      "dispatch": 22,
+      "route": "full",
+      "start_ms": 10,
+      "end_ms": 180,
+      "spec_sha256": "d7598f7ed3ac4aeed2ca095deea0800036b9345dbd8c73c871a364c775e75af1"
+    },
+    {
+      "case": "reject",
+      "run": 1,
+      "task": 13,
+      "dispatch": 23,
+      "route": "local",
+      "start_ms": 230,
+      "end_ms": 410,
+      "spec_sha256": "c3bba29f4499ae147831bee1df30dc1f7fb2ce6827bc190443dcc770a0949012"
+    }
+  ],
+  "receipts": [
+    {
+      "run": 1,
+      "task": 12,
+      "dispatch": 22,
+      "status": "succeeded",
+      "answer": "8",
+      "decision": "accept",
+      "verified_answer": "8"
+    },
+    {
+      "run": 1,
+      "task": 11,
+      "dispatch": 21,
+      "status": "succeeded",
+      "answer": "4",
+      "decision": "accept",
+      "verified_answer": "4"
+    },
+    {
+      "run": 1,
+      "task": 13,
+      "dispatch": 23,
+      "status": "succeeded",
+      "answer": "17",
+      "decision": "reject",
+      "verified_answer": "18"
+    }
+  ]
+}

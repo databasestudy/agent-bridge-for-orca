@@ -1,0 +1,88 @@
+# 源码分发与验证
+
+**首个计划支持的平台是 Windows x64。** 项目尚未发布。计划提供 GitHub 源码和单独制作的源码 ZIP，不分发账号、运行日志或预编译启动器。当前清单的 `0.1.0` 不能唯一标识开发快照。
+
+## 选择组件
+
+| 组合 | 需要准备 | 可以验证的内容 |
+| --- | --- | --- |
+| 仅技能 | Python 3.11+ 和源码 | 用 `--skills` 安装三份技能，检查加载目录。不会安装 Hook |
+| 仅插件 | Python 3.11+、Antigravity CLI | 用 `--plugin` 安装主控技能和 Hook，通过插件严格校验后仍需核对有效加载 |
+| 默认组合 | 上述条件及 Codex 的技能目录 | 安装主控插件及两份 Worker 技能。可先在临时目录离线试装 |
+| 完整组合 | Windows x64、Orca CLI、npm 安装的 Codex、Node.js 和 .NET Framework 编译器 | 用 `--with-runtime` 在本机编译启动器。默认 observe，接入需单独确认 |
+
+[详细依赖及验证命令](verification.md#运行条件) · [试装后回滚](quickstart.md#在临时目录试装并回滚) · [升级与卸载](setup.md#回滚与更新)
+
+Windows x64 以外的平台未验收。版本自适应依赖实际接口与有效配置，不保证每个未来版本可用。模拟 Orca 与真实本地 CLI 配置检查，不能证明真实 ACP 计费、工作流或性能达标。
+
+### 本地验证环境
+
+2026-12-26 使用 Windows x64、Python 3.12.7、Ruff 0.16.9、Orca CLI 1.4.322、Antigravity CLI 1.6.4、Codex CLI 0.180.0、Node.js 24.13.0 和 .NET Framework 编译器 4.8.4084.0 进行开发检查。这是一组已验证的本地配置，其他版本组合需重新检查。实际使用前，还需确认同一账号下能否看到日常目录的技能。看见不应共享的来源时停止试装。
+
+## 来源与许可
+
+本项目技能、Python 与 C# 代码、协作文档及[矢量图标](../assets/logo.svg)采用 [MIT](../LICENSE)。分发其中的实质部分时请附带该声明。项目使用 Python 标准库和 Windows 提供的 .NET 类库，没有捆绑第三方宿主或模型。插件清单引用 Antigravity 的公开 schema。外部工具、服务和商标归各自权利人，名称只用于标识兼容目标。Ruff 及 GitHub Actions 属于开发检查工具。
+
+## 核对来源
+
+在运行代码或解压前，通过可信来源独立取得预期 SHA-256，先比对收到的 ZIP。只比对随包提供的校验文件无法认证来源。GitHub 自动生成的归档和维护者单独制作的 ZIP 可能字节不同，不要混用摘要。核对完成后，解压到新的空目录，按[快速开始](quickstart.md)进行试装。
+
+### 接收方在运行代码之前校验
+
+在 ZIP 所在目录打开 PowerShell。将可信发布记录中的 64 位十六进制摘要粘贴到提示处。没有可信记录时先停止。不要从待核查的文件反推预期值。
+
+~~~powershell
+$zip = Join-Path (Get-Location).Path 'orca-agent-bridge-source.zip'
+$expected = Read-Host 'Expected SHA-256'
+if ($expected -notmatch '\A[0-9a-fA-F]{64}\z') { throw 'Expected a SHA-256 digest' }
+$actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop).Hash
+if ($actual -ne $expected) { throw 'Source ZIP mismatch' }
+'verified'
+~~~
+
+成功时输出 `verified`。包内只有一个顶层目录 `orca-agent-bridge`。请保留以点开头的文件和目录。
+
+### 维护者本地复现
+
+在**独立可信的源码根目录**执行。以下命令仅在临时目录创建新的输出文件夹，不需要 Git、网络、用户配置或模型。没有覆盖模式。
+
+~~~powershell
+$out = Join-Path ([IO.Path]::GetTempPath()) ("bridge-source-" + [guid]::NewGuid())
+python -I -B -X utf8 scripts/source_archive.py build "$out"
+if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+python -I -B -X utf8 scripts/source_archive.py verify "$out"
+if ($LASTEXITCODE -ne 0) { throw 'Verification failed' }
+Get-ChildItem -LiteralPath $out
+~~~
+
+输出为 `orca-agent-bridge-source.zip` 和 `orca-agent-bridge-source.zip.sha256`。成功退出 0，JSON 中的 status 依次为 built、verified。使用受信副本的 verify 比较重新生成的 ZIP 与校验行，既不解压也不运行收到的内容。可将 `$out` 指向待查的本地目录，单独执行 verify。保留失败样本，排查后再选新目录构建。
+
+| 失败原因 | 检查方法 |
+| --- | --- |
+| manifest、source | 检查[源码清单](../scripts/source-files.txt)顺序、文件类型、缺项、链接和重复路径 |
+| content | 检查 UTF-8、个人目录、令牌、私钥等常见模式及 2 MiB 单文件限制。报告不含命中内容 |
+| destination | 选择父目录已存在的新目录，不要覆盖现有包 |
+| archive、checksum | 归档或校验文件缺失、异常或与重新生成的结果不一致。不要安装 |
+
+构建器只收录清单中的文件，使用固定顺序、时间、权限与不压缩的 ZIP。不同换行符也会影响摘要。保持 `.gitattributes` 中约定的 LF。内部交接、任务台账、旧候选记录、Git 历史、测试现场和运行输出均不分发。内容检查仅是初筛，仍须复核所有新增文件，尤其是示例中的真实数据。
+
+### 维护清单
+
+| 核对值 | 用途 |
+| --- | --- |
+| `REVIEWED_LIST_SHA256` | 锁定清单文件本身，防止安装依赖或测试被误删。只改文件内容时无需更新 |
+| `source_sha256` | CI 计算的相对路径和内容摘要，用于判断两组测试能否合并 |
+| ZIP 的 SHA-256 | 接收方核对整个下载文件，包括归档元数据 |
+
+新增、删除或改名时，先逐行审查 `scripts/source-files.txt` 的改动。按相对路径排序，UTF-8 无 BOM、LF 结尾。检查各安装组合的依赖、许可证、文档链接、用户数据边界及 CI 选取的输入。核实后用下列命令计算清单本身的摘要，将小写结果更新至 `scripts/source_archive.py` 的 `REVIEWED_LIST_SHA256`，再跑完整回归。清单和构建器一起被修改时仍须独立审查，不能仅凭这个常量证明可信。
+
+~~~powershell
+(Get-FileHash -LiteralPath scripts/source-files.txt -Algorithm SHA256).Hash.ToLowerInvariant()
+~~~
+
+### 发布前检查
+
+1. 从清单建立独立的源码树，逐一检查差异。对外提供的 GitHub 源码应与这份树一致，不能直接公开含有内部记录的开发仓库或本机历史。
+2. 在解压副本运行[离线和 Windows 检查](verification.md#持续集成与验收报告)。比对两份报告的 `source_sha256`。该值核对文件路径和内容，与整份 ZIP 的 SHA-256 不同。
+3. 在全新的临时目录核验四种组合、升级、回退、卸载和配置留存。真实 ACP、主控验收、并发、计量与性能结果须另行取得。使用合成数据时必须标明。
+4. 取得单独发布授权后才可创建标签、上传源码或改变可见性。在计划的实际渠道再次核对归档和试装。不要上传本机器生成的启动器、绑定配置或个人日志。

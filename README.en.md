@@ -1,0 +1,29 @@
+# Orca Agent Bridge
+
+[中文](README.md) · [First trial](docs/quickstart.en.md) · [Source verification](docs/release.md) · [Security](SECURITY.md)
+
+Antigravity coordinates work through Orca. Codex carries out scoped work or independent reviews. The optional Windows launcher uses **observe** by default and leaves the complete tool set available. The dispatch hook checks task boundaries. Native approval settings and sandbox permissions still apply.
+
+This is an unpublished source candidate for Windows x64. The plugin manifest is 0.1.0. The maintenance CLI candidate is 1.1.1 with base and bundled route 1.1.0. There is no registry release or automatic network updater.
+
+## Choose a starting point
+
+- For a first trial, use the [disposable profile walkthrough](docs/quickstart.en.md). The core ZIP covers the plugin, skills, hook and optional runtime. It does not contain the separate maintenance CLI.
+- For a managed Windows installation, use the verified portable CLI and run `Bridge.cmd status`. This is a read-only check. A newer diagnostic CLI does not require a base update.
+- For a custom installation, stop if ownership is unclear. Keep the existing command, settings, backups and recovery records. Never combine the two installation managers.
+
+## Reproduce the complete candidate
+
+On Windows x64 with Python 3.12, run these commands from a verified full source tree. Check each exit code before continuing.
+
+```powershell
+py -3.12 -I -S -B -X utf8 tools/public_source.py check
+py -3.12 -I -S -B -X utf8 tools/test_public_source.py
+py -3.12 -I -S -B -X utf8 maintenance/pack_cli.py
+```
+
+The builder reconstructs a pinned [compatibility archive](compat/legacy-1.0.0/README.md) with a public history note. Existing transactions retain separate original digests. Keep the original transaction directory and matching recovery tool. Output stays under `dist/`. Verify the full package hash against an independent trusted record. The CLI cannot validate publisher identity by itself.
+
+For a compatible route, existing Worker sessions retain their selection. Online commands take immediate effect without another prompt. Base changes need a separate interactive Windows terminal and a maintenance window. Stop on unexpected drift. See [component compatibility](docs/compatibility.md), [recovery](docs/rollback.md) and [contribution guidelines](CONTRIBUTING.md).
+
+Licensed under [MIT](LICENSE). No external host, account or model is included.

@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "source": "synthetic",
+  "elapsed_ms": 14000,
+  "antigravity": {
+    "session": 1,
+    "run": 7,
+    "model": "lead-model",
+    "prompts": 1,
+    "billing": "subscription_only",
+    "start_ms": 10000,
+    "settled_ms": 12000,
+    "metered_attempts": 1,
+    "attempts": [
+      {
+        "ref": 1,
+        "session": 1,
+        "model": "lead-model",
+        "effort": "medium",
+        "kind": "prompt",
+        "start_ms": 10500,
+        "end_ms": 10600,
+        "status": "succeeded",
+        "charge": "included",
+        "input_tokens": 120,
+        "cached_input_tokens": 10,
+        "output_tokens": 20
+      }
+    ]
+  },
+  "codex": {
+    "session": 2,
+    "run": null,
+    "model": "second-model",
+    "prompts": 1,
+    "billing": "subscription_only",
+    "start_ms": 12000,
+    "settled_ms": 13500,
+    "metered_attempts": 1,
+    "attempts": [
+      {
+        "ref": 2,
+        "session": 2,
+        "model": "second-model",
+        "effort": "medium",
+        "kind": "prompt",
+        "start_ms": 12400,
+        "end_ms": 12500,
+        "status": "succeeded",
+        "charge": "included",
+        "input_tokens": 80,
+        "cached_input_tokens": 0,
+        "output_tokens": 5
+      }
+    ]
+  }
+}

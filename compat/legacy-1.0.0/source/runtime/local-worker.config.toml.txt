@@ -1,0 +1,32 @@
+# Opt-in local files and local tests only. Omit this profile for browser,
+# document, MCP, connected-app or other tool-dependent assignments.
+# Inherits current model, approval policy, hooks, sandbox and project rules.
+[features]
+apps = false
+
+[mcp_servers.MCP_DOCKER]
+enabled = false
+
+[mcp_servers.node_repl]
+enabled = false
+
+[plugins."unified-computer-use@openai-bundled"]
+enabled = false
+[plugins."computer-use@openai-bundled"]
+enabled = false
+[plugins."chrome@openai-bundled"]
+enabled = false
+[plugins."diagram-design@diagram-design"]
+enabled = false
+[plugins."documents@openai-primary-runtime"]
+enabled = false
+[plugins."pdf@openai-primary-runtime"]
+enabled = false
+[plugins."presentations@openai-primary-runtime"]
+enabled = false
+[plugins."spreadsheets@openai-primary-runtime"]
+enabled = false
+[plugins."template-creator@openai-primary-runtime"]
+enabled = false
+[plugins."visualize@openai-bundled"]
+enabled = false

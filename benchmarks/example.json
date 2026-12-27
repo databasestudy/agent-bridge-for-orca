@@ -1,0 +1,208 @@
+{
+  "schema": 1,
+  "source": "synthetic",
+  "model": "fixture-v1",
+  "effort": "medium",
+  "samples": [
+    {
+      "group": "full",
+      "case": "ledger",
+      "ref": 1,
+      "route": "full",
+      "model": "fixture-v1",
+      "effort": "medium",
+      "spec_sha256": "b0d446e537459a315d59b2b774951ff905b2a21ac88c9f8ba084d853f1c16989",
+      "input_tokens": 100,
+      "cached_input_tokens": 40,
+      "output_tokens": 20,
+      "worker_ms": 1000,
+      "start_ms": 100,
+      "end_ms": 1200,
+      "receipt": {
+        "ref": 1,
+        "status": "succeeded",
+        "answer": "10"
+      }
+    },
+    {
+      "group": "full",
+      "case": "order",
+      "ref": 2,
+      "route": "full",
+      "model": "fixture-v1",
+      "effort": "medium",
+      "spec_sha256": "e1768b9955bad14c79216129c5fe008059dbe9bfe5dd8531c102af3e206df4e6",
+      "input_tokens": 200,
+      "cached_input_tokens": 80,
+      "output_tokens": 20,
+      "worker_ms": 1200,
+      "start_ms": 1300,
+      "end_ms": 2700,
+      "receipt": {
+        "ref": 2,
+        "status": "succeeded",
+        "answer": "B,D,A"
+      }
+    },
+    {
+      "group": "full",
+      "case": "overlap",
+      "ref": 3,
+      "route": "full",
+      "model": "fixture-v1",
+      "effort": "medium",
+      "spec_sha256": "de9eed76bc45a3ee9b015ba2e4d08a27e2df9daaa1a27167c820462882d5970f",
+      "input_tokens": 100,
+      "cached_input_tokens": 40,
+      "output_tokens": 20,
+      "worker_ms": 1600,
+      "start_ms": 1320,
+      "end_ms": 3200,
+      "receipt": {
+        "ref": 3,
+        "status": "succeeded",
+        "answer": "2"
+      }
+    },
+    {
+      "group": "full",
+      "case": "trace",
+      "ref": 4,
+      "route": "full",
+      "model": "fixture-v1",
+      "effort": "medium",
+      "spec_sha256": "21e80d8e5479ef2b546d5d087e592be3815b050aceded14d0b57391047a896b5",
+      "input_tokens": 100,
+      "cached_input_tokens": 40,
+      "output_tokens": 20,
+      "worker_ms": 1800,
+      "start_ms": 1340,
+      "end_ms": 3500,
+      "receipt": {
+        "ref": 4,
+        "status": "succeeded",
+        "answer": "7"
+      }
+    },
+    {
+      "group": "full",
+      "case": "boundary",
+      "ref": 5,
+      "route": "full",
+      "model": "fixture-v1",
+      "effort": "medium",
+      "spec_sha256": "ea3edb6125c29edc52beab9706cf25a224bfc40162e13c21a0af2f1473ac2b78",
+      "input_tokens": 100,
+      "cached_input_tokens": 40,
+      "output_tokens": 20,
+      "worker_ms": 1400,
+      "start_ms": 1360,
+      "end_ms": 3000,
+      "receipt": {
+        "ref": 5,
+        "status": "succeeded",
+        "answer": "0"
+      }
+    },
+    {
+      "group": "local",
+      "case": "ledger",
+      "ref": 6,
+      "route": "local",
+      "model": "fixture-v1",
+      "effort": "medium",
+      "spec_sha256": "b0d446e537459a315d59b2b774951ff905b2a21ac88c9f8ba084d853f1c16989",
+      "input_tokens": 80,
+      "cached_input_tokens": 20,
+      "output_tokens": 20,
+      "worker_ms": 900,
+      "start_ms": 5000,
+      "end_ms": 6100,
+      "receipt": {
+        "ref": 6,
+        "status": "succeeded",
+        "answer": "10"
+      }
+    },
+    {
+      "group": "local",
+      "case": "order",
+      "ref": 7,
+      "route": "local",
+      "model": "fixture-v1",
+      "effort": "medium",
+      "spec_sha256": "e1768b9955bad14c79216129c5fe008059dbe9bfe5dd8531c102af3e206df4e6",
+      "input_tokens": 140,
+      "cached_input_tokens": 30,
+      "output_tokens": 20,
+      "worker_ms": 1080,
+      "start_ms": 6200,
+      "end_ms": 7500,
+      "receipt": {
+        "ref": 7,
+        "status": "succeeded",
+        "answer": "B,D,A"
+      }
+    },
+    {
+      "group": "local",
+      "case": "overlap",
+      "ref": 8,
+      "route": "local",
+      "model": "fixture-v1",
+      "effort": "medium",
+      "spec_sha256": "de9eed76bc45a3ee9b015ba2e4d08a27e2df9daaa1a27167c820462882d5970f",
+      "input_tokens": 80,
+      "cached_input_tokens": 20,
+      "output_tokens": 20,
+      "worker_ms": 1440,
+      "start_ms": 6220,
+      "end_ms": 8100,
+      "receipt": {
+        "ref": 8,
+        "status": "succeeded",
+        "answer": "2"
+      }
+    },
+    {
+      "group": "local",
+      "case": "trace",
+      "ref": 9,
+      "route": "local",
+      "model": "fixture-v1",
+      "effort": "medium",
+      "spec_sha256": "21e80d8e5479ef2b546d5d087e592be3815b050aceded14d0b57391047a896b5",
+      "input_tokens": 80,
+      "cached_input_tokens": 20,
+      "output_tokens": 20,
+      "worker_ms": 1620,
+      "start_ms": 6240,
+      "end_ms": 8570,
+      "receipt": {
+        "ref": 9,
+        "status": "succeeded",
+        "answer": "7"
+      }
+    },
+    {
+      "group": "local",
+      "case": "boundary",
+      "ref": 10,
+      "route": "local",
+      "model": "fixture-v1",
+      "effort": "medium",
+      "spec_sha256": "ea3edb6125c29edc52beab9706cf25a224bfc40162e13c21a0af2f1473ac2b78",
+      "input_tokens": 80,
+      "cached_input_tokens": 20,
+      "output_tokens": 20,
+      "worker_ms": 1260,
+      "start_ms": 6260,
+      "end_ms": 7800,
+      "receipt": {
+        "ref": 10,
+        "status": "succeeded",
+        "answer": "0"
+      }
+    }
+  ]
+}

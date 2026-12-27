@@ -1,0 +1,8 @@
+# Only local operator input and output.
+window.json
+window.*.json
+*.dpapi
+*.pending
+*.zip
+OrcaBridgeMaintenance/
+OrcaBridgeBackups/

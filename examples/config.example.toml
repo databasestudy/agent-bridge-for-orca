@@ -1,0 +1,18 @@
+# Copy to ~/.orca-agent-bridge/config.toml only after reviewing existing settings.
+schema_version = 1
+
+[models]
+# Empty means unset. Supply an approved model here, via environment, or with --model.
+default = ""
+light = ""
+
+[effort]
+# Optional assertions. A conflicting mapping is rejected.
+L0 = "low"
+L1 = "medium"
+L2 = "high"
+L3 = "xhigh"
+
+[routing]
+# Only name audited local text skills available on both sides.
+local_skills = []

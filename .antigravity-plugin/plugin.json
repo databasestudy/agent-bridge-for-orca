@@ -1,0 +1,11 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "orca-agent-bridge",
+  "displayName": "Orca Agent Bridge",
+  "logo": "assets/logo.svg",
+  "version": "0.1.0",
+  "description": "通过 Orca 协调 Antigravity 主控与 Codex Worker，校验派单、分离独立审查并支持可选的本地工具精简。",
+  "suggestedPrompts": [
+    "帮我检查一份 Orca 派单的范围和验收条件，先不要派发。"
+  ]
+}

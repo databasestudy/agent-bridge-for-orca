@@ -1,0 +1,28 @@
+{
+  "source": "synthetic",
+  "accounts": {"antigravity": 11, "codex": 12},
+  "events": [
+    {
+      "event": "start", "at_ms": 10510, "session": 1, "ref": 1, "account": 11,
+      "model": "lead-model", "effort": "medium", "kind": "prompt"
+    },
+    {
+      "event": "final", "at_ms": 11000, "session": 1, "ref": 1, "account": 11,
+      "receipt": 301, "status": "succeeded", "charge": "included",
+      "fee_micros": 0, "paid_credits": 0, "reloaded": false,
+      "input_tokens": 120, "cached_input_tokens": 10, "output_tokens": 20
+    },
+    {"event": "close", "at_ms": 11500, "session": 1, "attempts": 1, "pending": 0},
+    {
+      "event": "start", "at_ms": 12410, "session": 2, "ref": 2, "account": 12,
+      "model": "second-model", "effort": "medium", "kind": "prompt"
+    },
+    {
+      "event": "final", "at_ms": 13000, "session": 2, "ref": 2, "account": 12,
+      "receipt": 302, "status": "succeeded", "charge": "included",
+      "fee_micros": 0, "paid_credits": 0, "reloaded": false,
+      "input_tokens": 80, "cached_input_tokens": 0, "output_tokens": 5
+    },
+    {"event": "close", "at_ms": 13400, "session": 2, "attempts": 1, "pending": 0}
+  ]
+}
