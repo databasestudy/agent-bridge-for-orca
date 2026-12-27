@@ -4,27 +4,38 @@
 
 Antigravity coordinates work through Orca. Codex carries out scoped work or independent reviews. The optional Windows launcher uses **observe** by default and leaves the complete tool set available. The dispatch hook checks task boundaries. Native approval settings and sandbox permissions still apply.
 
-The source for Windows x64 is publicly available on GitHub under the [MIT license](LICENSE). No GitHub Release or npm package has been published. Updates are not automatic.
-
-The plugin manifest lists version 0.1.0. The maintenance CLI candidate (1.1.1) bundles version 1.1.0 of both the base and the route.
+The [Windows x64 maintenance CLI v1.1.1](https://github.com/databasestudy/agent-bridge-for-orca/releases/tag/v1.1.1) ships with base and route **1.1.0**. The plugin manifest stays at **0.1.0**. The source is available under the [MIT license](LICENSE). There is no npm release or automatic updater.
 
 ## Windows maintenance kit
 
-The planned tag is `v1.1.1`. No release is available yet. Once published, use the named `orca-agent-bridge-1.1.1-win-x64.zip` asset from [GitHub Releases](https://github.com/databasestudy/agent-bridge-for-orca/releases). The automatic source archives have different contents or packaging. Check the owner, exact tag and reviewed commit first. Verify the immutable release and the downloaded attachment with GitHub CLI before extraction.
+For an existing managed installation, download [orca-agent-bridge-1.1.1-win-x64.zip](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/orca-agent-bridge-1.1.1-win-x64.zip). The automatic GitHub source archives are for source browsing. The kit requires Python 3.12 with the Windows launcher, Node.js 18+ and the .NET Framework 4.x compiler.
+
+Check the [release commit](https://github.com/databasestudy/agent-bridge-for-orca/commit/03c049c592740b28e030a7c5c1cdd6cef8e18205) `03c049c592740b28e030a7c5c1cdd6cef8e18205` and the ZIP digest against a trusted record. In the download folder, run the following PowerShell block with a GitHub CLI that supports release verification.
 
 ~~~powershell
-$repo = 'databasestudy/agent-bridge-for-orca'
-gh release verify v1.1.1 -R $repo
-if ($LASTEXITCODE) { throw 'Release verification failed' }
-gh release verify-asset v1.1.1 .\orca-agent-bridge-1.1.1-win-x64.zip -R $repo
-if ($LASTEXITCODE) { throw 'Asset verification failed' }
+& {
+    $ErrorActionPreference = 'Stop'
+    $repo = 'databasestudy/agent-bridge-for-orca'
+    $tag = 'v1.1.1'
+    $zip = Join-Path (Get-Location).Path 'orca-agent-bridge-1.1.1-win-x64.zip'
+    $expected = '35f992864b06f4e998ba22e0c220c54f00c8e241bec44192a4422ef875da6025'
+    gh release verify $tag -R $repo
+    if ($LASTEXITCODE) { throw 'Release verification failed' }
+    gh release verify-asset $tag $zip -R $repo
+    if ($LASTEXITCODE) { throw 'Asset verification failed' }
+    $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop).Hash
+    if ($actual -ne $expected) { throw 'Wrong ZIP' }
+    'verified'
+}
 ~~~
 
-Check the ZIP against an independently trusted SHA-256 digest. Stop on missing evidence or any mismatch. Extract into a short, new local directory. Keep the original tool, transaction and backups. Run `.\Bridge.cmd status` from the extracted version directory. For diagnostics on a healthy managed 1.1.0 installation, no shutdown or update is required. Switch back to the old directory to undo a tool change. Running `rollback` can revert the base. Online commands take effect immediately. A managed 1.0.x base upgrade requires a separate interactive maintenance window and a normal application shutdown.
+Stop unless the last line reads `verified`. Extract to a new, short local path. Keep the old directory, transaction and backups. In the extracted version directory run `.\Bridge.cmd status`. A healthy managed 1.1.0 installation needs no shutdown or update for diagnostics. Return to the old tool directory to switch back. Running `rollback` can revert the base. Upgrading a managed 1.0.0 or 1.0.1 base requires a maintenance window and a normal application shutdown.
+
+The manifest retains the build-time label `candidate`. Some bundled documents also predate publication. Use the [immutable release](https://github.com/databasestudy/agent-bridge-for-orca/releases/tag/v1.1.1) and its GitHub attestation to verify the published files.
 
 During a base upgrade, CLI 1.1.1 uses a shorter staging profile inside the original transaction. This leaves room for the Windows compiler’s temporary resource files. A successful installation on one machine does not establish a universal path limit. If staging fails or a scratch directory already exists, stop and check `Bridge.cmd status`. Preserve the transaction in place. Moving the downloaded ZIP does not change the transaction path.
 
-Maintainers can reproduce all seven assets with `tools/release_assets.py build` and compare the entire directory with `verify`. Both require a trusted `--source-sha256`. Supply the same verified pair of raw CI reports with `--reports` and the exact public checkout with `--commit` for a release review. Missing reports or a null commit identify an incomplete candidate. The [release guide](docs/release.md) lists the checks, packaging scopes and recovery steps.
+Maintainers can reproduce all seven assets with `tools/release_assets.py build` and compare the entire directory with `verify`. Both require a trusted `--source-sha256`. For a byte-for-byte rebuild, check out the tagged commit, supply the same two verified raw reports with `--reports` and pass the full commit ID to `--commit`. The public summary alone cannot reproduce those inputs. Missing reports or a null commit identify an incomplete candidate. The [release guide](docs/release.md) lists the checks, packaging scopes and recovery steps.
 
 ## Choose a starting point
 

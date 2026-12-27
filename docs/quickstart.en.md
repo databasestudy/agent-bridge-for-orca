@@ -6,7 +6,7 @@ Antigravity plans the work and accepts the result in an Orca native ACP session.
 
 [Trial](#try-the-default-installation-and-roll-it-back) · [Setup](#connect-a-host) · [Upgrades and migration](#maintain-or-migrate-an-installation) · [Troubleshooting](#troubleshoot) · [Five examples](#from-a-task-brief-to-acceptance)
 
-If you received a ZIP, obtain the expected SHA-256 from a trusted source before running anything. Compare it with the output of `Get-FileHash -LiteralPath .\orca-agent-bridge-source.zip -Algorithm SHA256`. Stop if the digest is missing or differs. Extract the verified ZIP to a new directory, including the dot folders.
+**Choose the right download.** This trial uses [orca-agent-bridge-source.zip](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/orca-agent-bridge-source.zip) or the full public source from [v1.1.1](https://github.com/databasestudy/agent-bridge-for-orca/releases/tag/v1.1.1). Verify the named asset with GitHub CLI, compare the ZIP SHA-256 with a trusted record and stop on any mismatch. Extract to a new directory including dot folders. For an existing Windows maintenance record, use the verified portable kit and run `.\Bridge.cmd status` instead. Keep the two installation managers separate.
 
 ## Try the default installation and roll it back
 
@@ -74,7 +74,7 @@ Only the runtime requires the local Orca CLI, Node.js in its standard location, 
 
 ## Maintain or migrate an installation
 
-**Managed installation with a receipt.** Work from the target source version with the original profile. Back up first, wait for workers to finish and pause the plugin. Pick one preview below. The receipt supplies the installed components.
+**Installation with a receipt from `bridge.py`.** Work from the target source version with the original profile. Back up first, wait for workers to finish and pause the plugin. Pick one preview below. The receipt supplies the installed components.
 
 ~~~powershell
 python -B -X utf8 bridge.py upgrade --home "$HOME"

@@ -1,6 +1,6 @@
 # 项目路线图
 
-当前准备 Windows x64 的离线维护包和发布清单。公开源码可供复核，GitHub 正式渠道仍待验收。开发中功能不代表已对外发布。
+Windows x64 维护工具 [v1.1.1](https://github.com/databasestudy/agent-bridge-for-orca/releases/tag/v1.1.1) 已通过 GitHub Release 分发。[下载与校验](docs/release.md)目前由用户手动完成。下表列出各项目标的验收条件，按需联网检查、npm 和跨平台支持仍在规划中。
 
 | 顺序 | 目标 | 完成条件 |
 | --- | --- | --- |
