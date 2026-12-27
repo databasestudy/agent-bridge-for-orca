@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import time
 import uuid
 from contextlib import contextmanager, nullcontext
 from pathlib import Path
@@ -130,9 +131,38 @@ def signature(root, key):
     return vault.sha(inv.read_plain(path))
 
 
-def move(src, dst, key, expected):
-    require(expected and signature(src, key) == expected and signature(dst, key) is None)
-    (src / key).rename(dst / key)  # Windows never replaces an existing destination.
+def _rename_directory(work, home, source, target, verify):
+    """Retry only the Windows rename, never a partially executed transaction."""
+
+    def identities():
+        return inv.ident(source), inv.ident(source.parent), inv.ident(target.parent)
+
+    original = identities()
+    delays = (0.05, 0.1, 0.2)
+    for attempt in range(len(delays) + 1):
+        if attempt:
+            time.sleep(delays[attempt - 1])
+            guard(work, home)
+            require(identities() == original and not exists(target))
+            verify()
+        try:
+            source.rename(target)  # Windows never replaces an existing destination.
+            return
+        except PermissionError as exc:
+            # An open descendant can yield access denied instead of a sharing violation.
+            if getattr(exc, "winerror", None) not in (5, 32) or attempt == len(delays):
+                raise
+
+
+def move(src, dst, key, expected, *, transaction=None):
+    def verify():
+        require(expected and signature(src, key) == expected and signature(dst, key) is None)
+
+    verify()
+    if transaction is None:
+        (src / key).rename(dst / key)
+    else:
+        _rename_directory(*transaction, src / key, dst / key, verify)
     require(signature(dst, key) == expected and signature(src, key) is None)
 
 
@@ -564,6 +594,18 @@ def _restore(work, confirm):
         recover(work, home, doc, confirm)
 
 
+def _verified_archive(root, d):
+    inv.ident(root)
+    require({p.name for p in root.iterdir()} == {"backup", "archive"})
+    for part in ("backup", "archive"):
+        inv.ident(root / part)
+        children = list((root / part).iterdir())
+        require(len(children) == 1 and re.fullmatch("[0-9a-f]{32}", children[0].name))
+    archived = next((root / "archive").iterdir())
+    require(digest(inv.tree(root / "backup" / d["bid"])) == d["backup_tree"] == digest(inv.tree(archived)))
+    return archived.name
+
+
 def recover(work, home, d, confirm):
     guard(work, home)
     require(candidate.verify(work) == d["source"])
@@ -635,19 +677,12 @@ def recover(work, home, d, confirm):
     if "bid" in d:
         require(exists(state) != exists(work / "settled"))
         root = state if exists(state) else work / "settled"
-        inv.ident(root)
-        require({p.name for p in root.iterdir()} == {"backup", "archive"})
-        for part in ("backup", "archive"):
-            inv.ident(root / part)
-            children = list((root / part).iterdir())
-            require(len(children) == 1 and re.fullmatch("[0-9a-f]{32}", children[0].name))
-        archived = next((root / "archive").iterdir())
-        require(
-            digest(inv.tree(root / "backup" / d["bid"])) == d["backup_tree"] == digest(inv.tree(archived))
-        )
+        archived = _verified_archive(root, d)
         if root == state:
             guard(work, home)
-            state.rename(work / "settled")
+            _rename_directory(
+                work, home, state, work / "settled", lambda: require(_verified_archive(state, d) == archived)
+            )
     else:
         require(not exists(state) and not exists(work / "settled"))
     taken, added = positions(work, home, d)

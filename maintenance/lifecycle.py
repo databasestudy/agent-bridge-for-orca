@@ -198,11 +198,11 @@ def _undo(work, home, doc):
     for key in KEYS:
         e.guard(work, home)
         if not e.exists(new / key):
-            e.move(home, new, key, change["after"][key])
+            e.move(home, new, key, change["after"][key], transaction=(work, home))
     for key in reversed(KEYS):
         e.guard(work, home)
         if e.exists(old / key):
-            e.move(old, home, key, change["before"][key])
+            e.move(old, home, key, change["before"][key], transaction=(work, home))
     e.require(_pins(home) == change["before"] and _pins(new) == change["after"])
     e.require(not any(_pins(old).values()))
     del doc["pending"]
@@ -226,12 +226,12 @@ def _switch(work, home, doc, target, history, checkpoint, current, *, reverse):
     for i, key in enumerate(KEYS, 1):
         e.guard(work, home)
         if current[key]:
-            e.move(home, old, key, current[key])
+            e.move(home, old, key, current[key], transaction=(work, home))
         if checkpoint:
             checkpoint(f"parked-{i}")
     for i, key in enumerate(reversed(KEYS), 1):
         e.guard(work, home)
-        e.move(new, home, key, target["trees"][key])
+        e.move(new, home, key, target["trees"][key], transaction=(work, home))
         if checkpoint:
             checkpoint(f"published-{i}")
     e.require(_pins(home) == target["trees"] and _pins(old) == current)
