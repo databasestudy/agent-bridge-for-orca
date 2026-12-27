@@ -1,5 +1,6 @@
 """Exercise the real local installation engine only in disposable synthetic profiles."""
 
+import _winapi
 import copy
 import json
 import sys
@@ -211,6 +212,118 @@ class CliDrift(unittest.TestCase):
         self.assertEqual(len(archives), 1)
         self.assertEqual(inventory.read_plain(archives[0]), payload)
         self.assertFalse((self.home / runtime).exists())
+
+
+class BuildScratch(unittest.TestCase):
+    def setUp(self):
+        self.work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="ob-build-"))).resolve()
+
+    def test_interruption_cleans_only_the_new_child_and_allows_retry(self):
+        marker = self.work / "keep"
+        marker.write_bytes(b"original")
+        with self.assertRaises(InterruptedError):
+            with lifecycle._build_root(self.work) as root:
+                self.assertEqual(root.parent, self.work)
+                (root / "partial").touch()
+                raise InterruptedError
+        self.assertFalse(engine.exists(root))
+        self.assertEqual(marker.read_bytes(), b"original")
+        with lifecycle._build_root(self.work) as retry:
+            self.assertEqual(list(retry.iterdir()), [])
+
+    def test_replaced_scratch_is_preserved(self):
+        saved = self.work / "original"
+        with self.assertRaisesRegex(ValueError, "暂存目录"):
+            with lifecycle._build_root(self.work) as root:
+                root.rename(saved)
+                root.mkdir()
+                (root / "keep").touch()
+        self.assertTrue((root / "keep").is_file())
+        self.assertTrue(saved.is_dir())
+
+    def test_junction_never_becomes_a_build_or_cleanup_target(self):
+        outside = self.work / "other"
+        outside.mkdir()
+        marker = outside / "keep"
+        marker.write_bytes(b"original")
+        with self.assertRaises(ValueError):
+            with lifecycle._build_root(self.work) as root:
+                _winapi.CreateJunction(str(outside), str(root / "unexpected"))
+        self.assertTrue((root / "unexpected").is_junction())
+        self.assertEqual(marker.read_bytes(), b"original")
+
+    def test_existing_junction_is_not_followed_or_deleted(self):
+        outside = self.work / "other"
+        outside.mkdir()
+        root = self.work / "b"
+        _winapi.CreateJunction(str(outside), str(root))
+        with self.assertRaisesRegex(ValueError, "暂存目录"):
+            with lifecycle._build_root(self.work):
+                self.fail("adopted an existing directory")
+        self.assertTrue(root.is_junction())
+        self.assertEqual(list(outside.iterdir()), [])
+
+
+class DeepUpgrade(unittest.TestCase):
+    def setUp(self):
+        base = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="ob-depth-"))).resolve()
+        count = 136 - len(str(base).encode("utf-16-le")) // 2 - 1
+        self.assertGreaterEqual(count, 6, "Use a shorter TEMP for the 136-character fixture")
+        root = self.work = base / ("深 " + "x" * (count - 2))
+        root.mkdir()
+        ui = self.ui = fixture.seed(root)
+        ui["capture"] = "fixed"
+        self.home = root / "profile"
+        self.original = inventory.capture(self.home, ui)
+
+        def legacy_stage(work):
+            candidate._extract(work, candidate._read_archive(), candidate.SOURCE)
+
+        with patch.object(candidate, "stage", legacy_stage), patch.object(lifecycle, "RELEASE", "1.0.0"):
+            engine.install(root, ui)
+        self.initial = engine.load(root)
+        self.assertEqual(self.initial["release"], "1.0.0")
+        self.assertEqual(self.initial["source"], candidate.SOURCE)
+        self.before = lifecycle._pins(self.home)
+
+    def assert_intact(self):
+        self.assertEqual(engine.load(self.work), self.initial)
+        self.assertEqual(candidate.verify(self.work), candidate.SOURCE)
+        self.assertEqual(lifecycle._pins(self.home), self.before)
+        self.assertEqual(engine.check_installation(self.work, self.home)["status"], "ok")
+        backup = vault.open_backup(self.work / "vault", self.initial["pin"])
+        self.assertEqual(vault.fingerprint(backup), vault.fingerprint(self.original))
+
+    def test_deep_update_rollback_and_restore(self):
+        self.assertEqual(lifecycle.perform(self.work, "update"), "update")
+        self.assertEqual(engine.load(self.work)["release"], lifecycle.RELEASE)
+        self.assertEqual(engine.check_installation(self.work, self.home)["status"], "ok")
+        policy = self.home / engine.TARGETS["runtime"] / "policy.json"
+        self.assertEqual(json.loads(policy.read_bytes()), {"mode": "observe"})
+        self.assertFalse(engine.exists(self.work / "b"))
+        self.assertEqual(lifecycle.perform(self.work, "rollback"), "rollback")
+        self.assert_intact()
+        self.assertEqual(lifecycle.perform(self.work, "uninstall"), "restored")
+        self.assertEqual(inventory.capture(self.home, self.ui), self.original)
+
+    def test_writer_failure_keeps_old_image_and_reports_the_stage(self):
+        # Simulate a nonzero installer exit after a real preview. No switch can begin.
+        with patch("lease.run_writer", return_value=1) as writer:
+            with self.assertRaisesRegex(engine.Blocked, "暂存.*尚未切换.*status"):
+                lifecycle.perform(self.work, "update")
+        writer.assert_called_once()
+        self.assertFalse(engine.exists(self.work / "b"))
+        self.assert_intact()
+
+    def test_preexisting_scratch_blocks_without_touching_it(self):
+        scratch = self.work / "b"
+        scratch.mkdir()
+        marker = scratch / "keep"
+        marker.write_bytes(b"other transaction")
+        with self.assertRaisesRegex(ValueError, "暂存目录"):
+            lifecycle.perform(self.work, "update")
+        self.assertEqual(marker.read_bytes(), b"other transaction")
+        self.assert_intact()
 
 
 class UpgradeFromLegacy(unittest.TestCase):

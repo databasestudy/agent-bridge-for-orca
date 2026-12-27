@@ -1,9 +1,9 @@
 """Versioned, offline Windows bundle swaps. No in-place edits and no untrusted payload execution."""
 
 import re
-import tempfile
+import shutil
 import uuid
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import authorization
@@ -83,17 +83,46 @@ def _current(data):
     return {k: data[k] for k in FIELDS}
 
 
+@contextmanager
+def _build_root(work):
+    """The transaction lease serializes builds. Never adopt a leftover directory."""
+    # The pinned installer adds its own long stage name. Framework csc also needs
+    # room for temporary files alongside /out, even below the Windows path limit.
+    parent = inv.ident(work)
+    root = work / "b"
+    try:
+        root.mkdir(mode=0o700)
+    except FileExistsError:
+        raise e.Blocked("升级暂存目录已存在，请保留现场并运行 status。") from None
+    identity = inv.ident(root)
+    try:
+        yield root
+    finally:
+        e.require(
+            inv.ident(work) == parent and inv.ident(root) == identity,
+            "升级暂存目录已变动，停止清理并保留现场。",
+        )
+        # Refuse links and extra streams, even when the root identity is unchanged.
+        inv.tree(root)
+        e.require(inv.ident(root) == identity)
+        shutil.rmtree(root)
+
+
 def _build(work, home, tools):
     """A fresh build of the package's pinned release, never a download or an in-place upgrade."""
-    with tempfile.TemporaryDirectory(dir=work, prefix="build-") as tmp:
-        root = Path(tmp)
+    with _build_root(work) as root:
         profile = root / "profile"
         (profile / ".codex").mkdir(parents=True)
         candidate.stage(root)
         config = ".codex/config.toml"
         e.put(profile / config, inv.read_plain(home / config))
         candidate.manage(root, profile, "install", False)
-        candidate.manage(root, profile, "install", True)
+        try:
+            candidate.manage(root, profile, "install", True)
+        except ValueError as exc:
+            raise e.Blocked(
+                "升级暂存安装失败，尚未切换。请运行 status 并核对事务路径、编译器和依赖。"
+            ) from exc
         bid = candidate.validate(root, profile)
         e.check_binding(profile)
         target = profile / e.TARGETS["runtime"] / fixed_entry.NAME

@@ -265,5 +265,7 @@ tests/windows/test_upgrade.py
 tools/maintenance-files.txt
 tools/public-files.txt
 tools/public_source.py
+tools/release_assets.py
 tools/scan_source.py
 tools/test_public_source.py
+tools/test_release_assets.py
