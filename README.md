@@ -18,7 +18,9 @@
 
 ## 先选入口
 
-源码已公开，尚无正式 Release。请先阅读[便携 ZIP 与发布验收](docs/release.md#windows-维护包与发布验收)。**维护 CLI 1.1.1** 修复守护进程启动链诊断和旧版在深层事务目录升级时的编译故障，基础与随包路由仍为 **1.1.0**。插件清单单独使用 0.1.0。策略保持 `observe`。尚无从网络自动检查和下载版本的命令。
+**Windows x64 维护 CLI [v1.1.1](https://github.com/databasestudy/agent-bridge-for-orca/releases/tag/v1.1.1) 已发布。** [下载便携 ZIP](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/orca-agent-bridge-1.1.1-win-x64.zip) · [校验下载和选择升级方式](docs/release.md#windows-维护包与发布验收)
+
+1.1.1 修复守护进程启动链诊断漏报和旧版深路径升级故障，并改进目录短暂占用时的恢复处理。基础和随包路由仍为 **1.1.0**，插件清单为 0.1.0，默认策略为 `observe`。请手动下载并核验，工具不会自动更新。
 
 | 当前环境 | 建议从这里开始 |
 | --- | --- |
@@ -79,7 +81,7 @@ python -B -X utf8 bridge.py install --home "$HOME"
 
 ## 项目边界
 
-当前提供 Windows x64 开发源码，插件清单版本 `0.1.0`。本地测试覆盖安装、回滚、模拟派单和配置读取。候选源码没有进行真实跨模型复验，项目没有承诺特定的 Token 或耗时收益。
+本地测试覆盖安装、回滚、模拟派单和配置读取。此次发布未进行真实跨模型复验，项目没有承诺特定的 Token 或耗时收益。
 
 代码、文档和图标采用 [MIT](LICENSE) 许可证，署名 databasestudy and contributors。重新分发源码或其中的实质部分时，请保留版权和许可声明。宿主程序、模型和服务遵循各自条款。项目不捆绑账号、访问令牌、业务代码、运行记录或预编译程序。部署时仍使用各工具自己的授权、审批、沙箱和项目规则。真实调用前先确认模型、额度和费用。
 

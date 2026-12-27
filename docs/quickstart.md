@@ -6,6 +6,8 @@ Antigravity 在 Orca 原生 ACP 会话里负责拆分任务、决策和验收。
 
 [试装](#在临时目录试装并回滚) · [接入](#接入自己的环境) · [升级与迁移](#已有安装怎么处理) · [排障](#遇到问题先看哪里) · [五个示例](#从任务书到验收)
 
+**先选对下载件。** 以下试装使用 [v1.1.1](https://github.com/databasestudy/agent-bridge-for-orca/releases/tag/v1.1.1) 的 [`orca-agent-bridge-source.zip`](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/orca-agent-bridge-source.zip) 或完整公开源码。先[校验源码包](release.md#接收方在运行代码之前校验)，再解压到新目录，保留以点开头的文件和目录。已有 Windows 维护记录时，请改用[核验过的便携工具](release.md#windows-维护包与发布验收)运行 `.\Bridge.cmd status`。不要用下面的通用安装器接管原事务。
+
 ## 在临时目录试装并回滚
 
 准备一份完整的源码副本，在含 `bridge.py`、`.antigravity-plugin` 和 `skills` 的根目录打开 PowerShell。运行 `python --version`，确认是 Python 3.11 或更高版本。演练只用标准库，无需管理员权限、登录、模型额度或已安装的三个宿主。
@@ -72,7 +74,7 @@ python -B -X utf8 bridge.py install --home "$HOME"
 
 ## 已有安装怎么处理
 
-**有受管清单**　使用目标版本的源码，保持原用户目录。先备份并等 Worker 结束，暂停插件。下列预览只选所需的一行。维护命令从清单读取组合。
+**有通用安装器的受管清单**　使用目标版本的源码，保持原用户目录。先备份并等 Worker 结束，暂停插件。下列预览只选所需的一行。维护命令从清单读取组合。
 
 ~~~powershell
 python -B -X utf8 bridge.py upgrade --home "$HOME"

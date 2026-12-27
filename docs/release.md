@@ -1,31 +1,49 @@
 # 源码分发与验证
 
-**首个计划支持的平台是 Windows x64。** 源码已公开，正式附件尚未发布。当前提供本地可复建的核心和完整候选源码，不分发账号、运行日志或预编译启动器。当前清单的 `0.1.0` 不能唯一标识开发快照。
+[Windows x64 维护 CLI v1.1.1](https://github.com/databasestudy/agent-bridge-for-orca/releases/tag/v1.1.1) 于 2026-12-27 正式发布。请按安装方式选择附件。七件附件均可用 GitHub 发布证明核验，不包含账号、运行日志或预编译启动器。
 
 ## Windows 维护包与发布验收
 
-当前准备的是维护工具 **1.1.1**。源码已经公开，`v1.1.1` 是计划标签，尚无正式下载。发布入口为 [GitHub Releases](https://github.com/databasestudy/agent-bridge-for-orca/releases)。只在该入口列出明确的正式版本且来源验证通过后使用对应附件。维护工具、基础、路由、插件分别为 1.1.1、1.1.0、1.1.0、0.1.0。只换诊断工具时不运行安装、更新或回退命令。
+| 当前环境 | 选择与操作 |
+| --- | --- |
+| 已有 1.1.0 受管安装 | [下载便携 ZIP](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/orca-agent-bridge-1.1.1-win-x64.zip)。核验后从新目录运行 `.\Bridge.cmd status`。仅使用新诊断无需退出 Orca 或 Codex，也无需执行更新或回退 |
+| 从 1.0.0 或 1.0.1 升级基础组件 | 先用已核验的维护工具检查状态，保留原包、事务和备份。安排停机，在独立终端按[升级指南](https://github.com/databasestudy/agent-bridge-for-orca/blob/03c049c592740b28e030a7c5c1cdd6cef8e18205/docs/upgrade.md)操作 |
+| 首次试用或使用通用安装器 | 选择[核心源码 ZIP](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/orca-agent-bridge-source.zip) 或完整公开源码，先[校验源码包](#接收方在运行代码之前校验)，再看[临时试装](quickstart.md)。不要混用两种安装器 |
+
+此次发布的维护工具为 **1.1.1**，基础和随包路由为 **1.1.0**，插件为 **0.1.0**，默认策略为 `observe`。维护工具需要 Python 3.12、Windows Python 启动器、Node.js 18+ 和 .NET Framework 4.x 编译器。工具不会自动下载或安装更新。
 
 ### 用户如何接收维护包
 
-选择与明确标签匹配的 `orca-agent-bridge-1.1.1-win-x64.zip`。先确认仓库所有者和标签，并核对已批准的完整提交与文件摘要。GitHub 自动生成的 Source code 归档不能代替这个附件。正式发布后，装有支持以下命令的 GitHub CLI 时，可按 [GitHub 验证说明](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity)核对不可变发布和附件。
+1. 从 [v1.1.1](https://github.com/databasestudy/agent-bridge-for-orca/releases/tag/v1.1.1) 选择 [`orca-agent-bridge-1.1.1-win-x64.zip`](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/orca-agent-bridge-1.1.1-win-x64.zip)。GitHub 自动生成的 Source code 归档不包含相同的便携目录。
+2. 核对仓库所有者、标签及[目标提交 `03c049c592740b28e030a7c5c1cdd6cef8e18205`](https://github.com/databasestudy/agent-bridge-for-orca/commit/03c049c592740b28e030a7c5c1cdd6cef8e18205)。从可信记录独立确认下列 ZIP 摘要。仅凭下载目录内的校验表无法识别发布者。
+3. 在下载目录打开 PowerShell，使用支持[发布验证](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity)的 GitHub CLI 执行整个代码块。缺少命令、核验报错或最后没有输出 `verified` 时停止。
 
 ~~~powershell
-$repo = 'databasestudy/agent-bridge-for-orca'
-$tag = 'v1.1.1'
-$zip = Join-Path (Get-Location).Path 'orca-agent-bridge-1.1.1-win-x64.zip'
-gh release verify $tag -R $repo
-if ($LASTEXITCODE) { throw 'Release verification failed' }
-gh release verify-asset $tag $zip -R $repo
-if ($LASTEXITCODE) { throw 'Asset verification failed' }
-$expected = Read-Host 'Independently verified portable ZIP SHA-256'
-if ($expected -notmatch '\A[0-9a-fA-F]{64}\z') { throw 'Invalid digest' }
-if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop).Hash -ne $expected) { throw 'Wrong ZIP' }
+& {
+    $ErrorActionPreference = 'Stop'
+    $repo = 'databasestudy/agent-bridge-for-orca'
+    $tag = 'v1.1.1'
+    $zip = Join-Path (Get-Location).Path 'orca-agent-bridge-1.1.1-win-x64.zip'
+    $expected = '35f992864b06f4e998ba22e0c220c54f00c8e241bec44192a4422ef875da6025'
+    gh release verify $tag -R $repo
+    if ($LASTEXITCODE) { throw 'Release verification failed' }
+    gh release verify-asset $tag $zip -R $repo
+    if ($LASTEXITCODE) { throw 'Asset verification failed' }
+    $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop).Hash
+    if ($actual -ne $expected) { throw 'Wrong ZIP' }
+    'verified'
+}
 ~~~
 
-缺少可信证据、版本冲突、验证失败或下载不完整时停止。不要依赖下载目录里的同源校验行来判断发布者身份。核实通过后，在本地固定磁盘的**新空目录**解压。保留整个版本目录，避免深层路径、同步盘、网络路径、目录联接和覆盖旧文件。若系统安全策略阻止运行，先查明原因，勿批量解除保护。
+核验通过后，在本地固定磁盘的新空目录解压。保留原工具，避免深层路径、同步盘、网络路径、目录联接和覆盖旧文件。若系统安全策略阻止运行，先查明原因，勿批量解除保护。
 
-从顶层 `orca-agent-bridge-1.1.1-win-x64` 目录执行 `.\Bridge.cmd status`，记录退出码。已受管的 1.1.0 在依赖、绑定和组件匹配时不应切换基础或路由。若显示依赖变化，先检查桌面环境与当前终端对 Python 的解析顺序。若有警告、路径归属不明、多个记录或维护中断，保留现场。停止使用新版诊断时切回旧目录。没有在线历史时，普通 `rollback` 可能撤回基础安装。发生在线切换中断时，只能用对应包按完整源码的 `docs/rollback.md` 处理，`online-rollback` 会立即执行。
+从顶层 `orca-agent-bridge-1.1.1-win-x64` 目录执行 `.\Bridge.cmd status`，记录退出码。若显示依赖变化，先检查桌面环境与当前终端对 Python 的解析顺序。若有警告、路径归属不明、多个记录或维护中断，保留现场。
+
+**仅切换诊断工具时，换回原目录即可。** 没有在线历史时，普通 `rollback` 可能撤回基础安装。在线切换中断时按对应版本的[恢复指南](https://github.com/databasestudy/agent-bridge-for-orca/blob/03c049c592740b28e030a7c5c1cdd6cef8e18205/docs/rollback.md)处理，`online-rollback` 会立即执行。
+
+### 如何理解发布记录
+
+清单中的 `candidate` 和部分随包说明保留了构建时状态。正式状态由上面的 GitHub Release 和证明确认。证明绑定附注标签对象和七件附件。标签本身未签名，解引用后的提交通过了 GitHub 签名验证。复建时使用该提交和同一对原始报告，后续主线文档及公开验证摘要不能替代这些输入。
 
 ### 验收旧版基础升级
 
@@ -35,13 +53,13 @@ if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256 -ErrorAction Stop).Hash -n
 
 | 文件 | 验收范围 |
 | --- | --- |
-| `orca-agent-bridge-1.1.1-win-x64.zip` | 一层版本目录，内容与维护 TGZ 一致，含本地启动脚本，不含预编译的机器绑定入口 |
-| `orca-agent-bridge-1.1.1-<摘要前12位>.tgz` | 离线维护包，保留私有 npm 清单。内部兼容归档只用于受支持的维护流程 |
-| `orca-agent-bridge-public-source.zip` | 完整公开树，可单独复建维护和发布工具 |
-| `orca-agent-bridge-source.zip` | 核心树，适合通用安装器。不得覆盖维护包内同名的历史兼容归档 |
-| `verification-summary.json` | 记录本次构建检查范围，按需汇总两份同源 CI 报告。真实派单固定为未运行 |
-| `release-manifest.json` | 含组件、兼容条件、仓库、计划标签、源码树、提交及上面五项的字节数和 SHA-256 |
-| `SHA256SUMS.txt` | 覆盖前六项，按文件名排序。清单与摘要均无自引用 |
+| [`orca-agent-bridge-1.1.1-win-x64.zip`](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/orca-agent-bridge-1.1.1-win-x64.zip) | 一层版本目录，内容与维护 TGZ 一致，含本地启动脚本，不含预编译的机器绑定入口 |
+| [`orca-agent-bridge-1.1.1-e3892c913563.tgz`](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/orca-agent-bridge-1.1.1-e3892c913563.tgz) | 离线维护包，保留私有 npm 清单。内部兼容归档只用于受支持的维护流程 |
+| [`orca-agent-bridge-public-source.zip`](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/orca-agent-bridge-public-source.zip) | 完整公开树，可单独复建维护和发布工具 |
+| [`orca-agent-bridge-source.zip`](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/orca-agent-bridge-source.zip) | 核心树，适合通用安装器。不得覆盖维护包内同名的历史兼容归档 |
+| [`verification-summary.json`](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/verification-summary.json) | 记录本次构建检查范围，按需汇总两份同源 CI 报告。真实派单固定为未运行 |
+| [`release-manifest.json`](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/release-manifest.json) | 含组件、兼容条件、仓库、版本标签、源码树、提交及上面五项的字节数和 SHA-256 |
+| [`SHA256SUMS.txt`](https://github.com/databasestudy/agent-bridge-for-orca/releases/download/v1.1.1/SHA256SUMS.txt) | 覆盖前六项，按文件名排序。清单与摘要均无自引用 |
 
 ### 维护者离线构建
 
@@ -87,7 +105,7 @@ py -3.12 -I -S -B -X utf8 tools/public_source.py verify-archive "$bundle"
 if ($LASTEXITCODE) { throw 'Archive mismatch' }
 ~~~
 
-`check` 选择批准的路径并检查内容、公开兼容 ZIP 复建和文档引用。只有 `verify` 还会拒绝导出目录中的额外文件、未知目录及链接。先核对独立可信的完整摘要，再使用候选代码。包内校验文件不提供发布者身份证明。当前没有正式发布渠道、签名或自动升级服务。
+`check` 选择批准的路径并检查内容、公开兼容 ZIP 复建和文档引用。只有 `verify` 还会拒绝导出目录中的额外文件、未知目录及链接。先核对独立可信的完整摘要，再使用候选代码。包内校验文件不提供发布者身份证明。请按上文核验 GitHub 发布证明和具体附件。
 
 完整树额外验证入口为 `tools/test_public_source.py` 和 `tools/scan_source.py <gitleaks.exe>`。扫描器要求经过固定 SHA-256 核对的 Gitleaks 8.30.1 Windows x64。工具只扫描单独导出的副本。仅接受明确路径下用于被动诊断测试的固定合成标记，并使用另一值验证拦截结果。报告输出总数和待核查数，不输出命中内容。扫描器不随包分发。任何尚未解释的命中都阻止放行。
 
