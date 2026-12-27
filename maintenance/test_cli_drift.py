@@ -301,6 +301,37 @@ class BuildScratch(unittest.TestCase):
         self.assertTrue((self.work / "b/original").is_dir())
 
 
+class DirectoryRetry(unittest.TestCase):
+    def test_retry_rejects_a_replacement_even_with_identical_bytes(self):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        home, parked = work / "profile", work / "parked"
+        source = home / engine.STATE
+        source.mkdir(parents=True)
+        parked.mkdir()
+        (source / "file").write_bytes(b"original")
+        pin = engine.signature(home, engine.STATE)
+        rename = Path.rename
+        saved = work / "saved"
+
+        def replace(path, target):
+            if path == source and not saved.exists():
+                try:
+                    with (source / "file").open("rb"):
+                        return rename(path, target)
+                except PermissionError:
+                    rename(source, saved)
+                    source.mkdir()
+                    (source / "file").write_bytes(b"original")
+                    raise
+            return rename(path, target)
+
+        with patch.object(Path, "rename", replace), self.assertRaises(engine.Blocked):
+            engine.move(home, parked, engine.STATE, pin, transaction=(work, home))
+        self.assertTrue(saved.is_dir())
+        self.assertEqual(engine.signature(home, engine.STATE), pin)
+        self.assertFalse((parked / engine.STATE).exists())
+
+
 class DeepUpgrade(unittest.TestCase):
     def prepare(self, depth=136):
         base = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="ob-depth-"))).resolve()
@@ -346,6 +377,88 @@ class DeepUpgrade(unittest.TestCase):
         self.prepare()
         self.assertEqual(lifecycle.perform(self.work, "update"), "update")
         self.check_and_restore()
+
+    def test_busy_state_during_switch_rechecks_and_completes(self):
+        self.prepare(144)
+        state = self.home / engine.STATE
+        rename = Path.rename
+        denied = []
+
+        def briefly_busy(path, target):
+            if path == state and target.parent.name == "previous" and not denied:
+                with (state / "installed.json").open("rb"):
+                    try:
+                        return rename(path, target)
+                    except PermissionError as error:
+                        denied.append(error.winerror)
+                        raise
+            return rename(path, target)
+
+        with patch.object(Path, "rename", briefly_busy):
+            self.assertEqual(lifecycle.perform(self.work, "update"), "update")
+        self.assertEqual(denied, [5])
+        self.check_and_restore()
+
+    def test_busy_archive_during_uninstall_rechecks_and_completes(self):
+        self.prepare(144)
+        state = self.home / engine.STATE
+        rename = Path.rename
+        denied = []
+
+        def briefly_busy(path, target):
+            if path == state and target == self.work / "settled" and not denied:
+                child = next(p for p in (state / "archive").rglob("*") if p.is_file())
+                with child.open("rb"):
+                    try:
+                        return rename(path, target)
+                    except PermissionError as error:
+                        denied.append(error.winerror)
+                        raise
+            return rename(path, target)
+
+        with patch.object(Path, "rename", briefly_busy):
+            self.assertEqual(lifecycle.perform(self.work, "uninstall"), "restored")
+        self.assertEqual(denied, [5])
+        self.assertEqual(inventory.capture(self.home, self.ui), self.original)
+
+    def test_persistent_busy_state_undoes_switch_and_allows_later_retry(self):
+        self.prepare(144)
+        state = self.home / engine.STATE
+        with (state / "installed.json").open("rb"):
+            with self.assertRaises(engine.Returned) as failure:
+                lifecycle.perform(self.work, "update")
+        self.assertIsInstance(failure.exception.__cause__, PermissionError)
+        self.assertEqual(failure.exception.__cause__.winerror, 5)
+        self.assert_intact()
+        self.assertEqual(lifecycle.perform(self.work, "update"), "update")
+        self.check_and_restore()
+
+    def test_busy_archive_rejects_drift_then_resumes_uninstall(self):
+        self.prepare(144)
+        state = self.home / engine.STATE
+        settled = self.work / "settled"
+        rename = Path.rename
+        marker = state / "archive" / "keep"
+
+        def change_during_denial(path, target):
+            if path == state and target == settled and not marker.exists():
+                child = next(p for p in (state / "archive").rglob("*") if p.is_file())
+                with child.open("rb"):
+                    try:
+                        return rename(path, target)
+                    except PermissionError:
+                        marker.touch()
+                        raise
+            return rename(path, target)
+
+        with patch.object(Path, "rename", change_during_denial), self.assertRaises(engine.Blocked):
+            lifecycle.perform(self.work, "uninstall")
+        self.assertEqual(engine.load(self.work)["phase"], "reverting")
+        self.assertFalse(settled.exists())
+        self.assertTrue(marker.is_file())
+        marker.unlink()
+        self.assertEqual(lifecycle.perform(self.work, "uninstall"), "restored")
+        self.assertEqual(inventory.capture(self.home, self.ui), self.original)
 
     def test_144_unit_update_leaves_room_for_full_compiler_resource_name(self):
         from lease import run_writer
